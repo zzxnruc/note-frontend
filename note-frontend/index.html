@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Note Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f7f4ef;
+      --surface: #ffffff;
+      --surface2: #f0ece4;
+      --border: #e0d9ce;
+      --text: #1a1714;
+      --text2: #6b6560;
+      --accent: #2d6a4f;
+      --accent2: #40916c;
+      --danger: #c1440e;
+      --radius: 12px;
+      --shadow: 0 2px 12px rgba(0,0,0,0.07);
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Layout ── */
+    .app { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 260px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      overflow-y: auto;
+    }
+
+    .logo {
+      font-family: 'DM Serif Display', serif;
+      font-size: 22px;
+      color: var(--accent);
+      margin-bottom: 24px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-icon { font-size: 26px; }
+
+    .sidebar-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text2);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 14px 8px 6px;
+    }
+
+    .cat-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      color: var(--text);
+      transition: background .15s;
+      font-weight: 400;
+    }
+    .cat-item:hover { background: var(--surface2); }
+    .cat-item.active { background: var(--surface2); font-weight: 500; }
+
+    .cat-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .cat-count {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--text2);
+      background: var(--surface2);
+      padding: 1px 7px;
+      border-radius: 20px;
+    }
+
+    .sidebar-btn {
+      margin-top: auto;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── Main ── */
+    .main {
+      margin-left: 260px;
+      flex: 1;
+      padding: 36px 40px;
+      max-width: calc(100vw - 260px);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 32px;
+    }
+
+    .page-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 32px;
+      color: var(--text);
+    }
+
+    .topbar-actions { display: flex; gap: 10px; align-items: center; }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all .15s;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+    }
+    .btn-primary:hover { background: var(--accent2); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text2);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { background: var(--surface2); }
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid var(--danger);
+    }
+    .btn-danger:hover { background: #fff1ec; }
+    .btn-sm { padding: 6px 14px; font-size: 13px; }
+    .btn-icon {
+      padding: 8px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: background .15s;
+    }
+    .btn-icon:hover { background: var(--surface2); }
+
+    /* ── Filter bar ── */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .filter-chip {
+      padding: 6px 16px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 13px;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      color: var(--text2);
+      transition: all .15s;
+    }
+    .filter-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .filter-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+
+    .search-wrap {
+      margin-left: auto;
+      position: relative;
+    }
+    .search-wrap input {
+      padding: 8px 14px 8px 36px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      background: var(--surface);
+      color: var(--text);
+      width: 200px;
+      outline: none;
+      transition: border .15s;
+    }
+    .search-wrap input:focus { border-color: var(--accent); }
+    .search-icon {
+      position: absolute;
+      left: 10px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--text2);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    /* ── Notes grid ── */
+    .notes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .note-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      cursor: pointer;
+      transition: box-shadow .15s, transform .15s;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      animation: fadeUp .3s ease both;
+    }
+    .note-card:hover {
+      box-shadow: var(--shadow);
+      transform: translateY(-2px);
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .note-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .note-title {
+      font-weight: 600;
+      font-size: 15px;
+      line-height: 1.4;
+      color: var(--text);
+    }
+
+    .note-content {
+      font-size: 13px;
+      color: var(--text2);
+      line-height: 1.6;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .note-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .note-cat {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text2);
+    }
+
+    .note-date { font-size: 11px; color: var(--text2); }
+
+    .status-badge {
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .status-active { background: #d8f3e8; color: #1b6b3a; }
+    .status-archived { background: #f0ece4; color: #6b6560; }
+
+    .card-actions {
+      display: flex;
+      gap: 6px;
+      opacity: 0;
+      transition: opacity .15s;
+    }
+    .note-card:hover .card-actions { opacity: 1; }
+
+    /* ── Empty state ── */
+    .empty-state {
+      grid-column: 1/-1;
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text2);
+    }
+    .empty-icon { font-size: 48px; margin-bottom: 16px; }
+    .empty-state h3 { font-size: 18px; margin-bottom: 8px; color: var(--text); }
+    .empty-state p { font-size: 14px; }
+
+    /* ── Modal ── */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+      animation: fadeIn .15s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .modal {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      max-width: 500px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+      animation: slideUp .2s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to   { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 22px;
+      margin-bottom: 24px;
+    }
+
+    .form-group { margin-bottom: 18px; }
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text2);
+      margin-bottom: 6px;
+    }
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      color: var(--text);
+      background: var(--bg);
+      outline: none;
+      transition: border .15s;
+    }
+    .form-group input:focus,
+    .form-group textarea:focus,
+    .form-group select:focus { border-color: var(--accent); }
+    .form-group textarea { resize: vertical; min-height: 100px; }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 24px;
+    }
+
+    /* ── Category page ── */
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .cat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      animation: fadeUp .3s ease both;
+    }
+
+    .cat-card-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .cat-big-dot {
+      width: 40px; height: 40px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+
+    .cat-card-name { font-weight: 600; font-size: 16px; }
+    .cat-card-count { font-size: 13px; color: var(--text2); }
+
+    .cat-card-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: auto;
+    }
+
+    /* ── Note detail ── */
+    .note-detail {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      max-width: 680px;
+    }
+
+    .detail-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .detail-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 28px;
+      line-height: 1.3;
+    }
+
+    .detail-meta {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .detail-content {
+      font-size: 15px;
+      line-height: 1.75;
+      color: var(--text);
+      white-space: pre-wrap;
+    }
+
+    .detail-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── Page hidden ── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 28px; right: 28px;
+      background: var(--text);
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      z-index: 200;
+      animation: toastIn .2s ease;
+    }
+    @keyframes toastIn {
+      from { transform: translateY(10px); opacity: 0; }
+      to   { transform: translateY(0); opacity: 1; }
+    }
+
+    .color-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .color-swatch {
+      width: 28px; height: 28px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: border .15s;
+    }
+    .color-swatch.selected { border-color: var(--text); }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="logo">
+      <span class="logo-icon">📋</span> NoteApp
+    </div>
+
+    <div class="cat-item active" onclick="showPage('notes'); setActiveNav(this)">
+      <span>🗒️</span> All Notes
+      <span class="cat-count" id="count-all">0</span>
+    </div>
+
+    <div class="sidebar-label">Categories</div>
+    <div id="sidebar-cats"></div>
+
+    <div class="sidebar-btn">
+      <div class="cat-item" onclick="showPage('categories'); setActiveNav(this)">
+        <span>🏷️</span> Manage Categories
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Notes page ── -->
+  <main class="main">
+    <div id="page-notes" class="page active">
+      <div class="topbar">
+        <h1 class="page-title" id="notes-title">All Notes</h1>
+        <div class="topbar-actions">
+          <button class="btn btn-primary" onclick="openNoteModal()">+ New Note</button>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <button class="filter-chip active" onclick="filterStatus('all', this)">All</button>
+        <button class="filter-chip" onclick="filterStatus('active', this)">Active</button>
+        <button class="filter-chip" onclick="filterStatus('archived', this)">Archived</button>
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" placeholder="Search notes..." oninput="searchNotes(this.value)" />
+        </div>
+      </div>
+
+      <div class="notes-grid" id="notes-grid"></div>
+    </div>
+
+    <!-- ── Categories page ── -->
+    <div id="page-categories" class="page">
+      <div class="topbar">
+        <h1 class="page-title">Categories</h1>
+        <button class="btn btn-primary" onclick="openCatModal()">+ New Category</button>
+      </div>
+      <div class="cat-grid" id="cat-grid"></div>
+    </div>
+
+    <!-- ── Note detail page ── -->
+    <div id="page-detail" class="page">
+      <div style="margin-bottom:20px">
+        <button class="btn btn-ghost btn-sm" onclick="showPage('notes')">← Back to Notes</button>
+      </div>
+      <div class="note-detail" id="note-detail-content"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ── Note Modal ── -->
+<div class="overlay" id="note-modal" style="display:none" onclick="closeNoteModalOutside(event)">
+  <div class="modal">
+    <div class="modal-title" id="note-modal-title">New Note</div>
+    <div class="form-group">
+      <label>Title *</label>
+      <input type="text" id="note-title-input" placeholder="Note title..." />
+    </div>
+    <div class="form-group">
+      <label>Content *</label>
+      <textarea id="note-content-input" placeholder="Write your note..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>Category *</label>
+      <select id="note-cat-input"></select>
+    </div>
+    <div class="form-group">
+      <label>Status</label>
+      <select id="note-status-input">
+        <option value="active">Active</option>
+        <option value="archived">Archived</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeNoteModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveNote()">Save Note</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Category Modal ── -->
+<div class="overlay" id="cat-modal" style="display:none" onclick="closeCatModalOutside(event)">
+  <div class="modal">
+    <div class="modal-title" id="cat-modal-title">New Category</div>
+    <div class="form-group">
+      <label>Name *</label>
+      <input type="text" id="cat-name-input" placeholder="Category name..." />
+    </div>
+    <div class="form-group">
+      <label>Color</label>
+      <div class="color-row" id="color-row"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeCatModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCategory()">Save Category</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──
+const COLORS = ['#2d6a4f','#e76f51','#457b9d','#e9c46a','#9b5de5','#f4a261','#06d6a0','#ef233c'];
+const COLOR_NAMES = ['Green','Orange','Blue','Yellow','Purple','Peach','Mint','Red'];
+
+let categories = [
+  { id: 'cat1', name: 'School', color: '#457b9d' },
+  { id: 'cat2', name: 'Personal', color: '#2d6a4f' },
+  { id: 'cat3', name: 'Work', color: '#e76f51' },
+];
+let notes = [
+  { id: 'note1', title: 'Backend homework', content: 'Prepare schema, DAO and all API endpoints for the Note Management backend application.', status: 'active', categoryId: 'cat1', createdAt: '2026-05-20T10:00:00Z' },
+  { id: 'note2', title: 'Shopping list', content: 'Milk, bread, eggs, butter, coffee, apples, pasta.', status: 'active', categoryId: 'cat2', createdAt: '2026-05-21T14:30:00Z' },
+  { id: 'note3', title: 'Project meeting notes', content: 'Discuss Q3 roadmap, review sprint backlog, assign tasks for next week.', status: 'active', categoryId: 'cat3', createdAt: '2026-05-22T09:00:00Z' },
+  { id: 'note4', title: 'Lecture summary', content: 'Cloud architecture — microservices vs monolith. Key points: scalability, fault tolerance, deployment strategies.', status: 'archived', categoryId: 'cat1', createdAt: '2026-05-18T16:00:00Z' },
+];
+
+let currentFilter = { categoryId: null, status: 'all', search: '' };
+let editingNoteId = null;
+let editingCatId = null;
+let selectedColor = COLORS[0];
+
+function generateId() {
+  return Math.random().toString(36).substring(2, 10);
+}
+
+// ── Pages ──
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (name === 'notes') renderNotes();
+  if (name === 'categories') renderCategories();
+}
+
+function setActiveNav(el) {
+  document.querySelectorAll('.cat-item').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ── Sidebar categories ──
+function renderSidebar() {
+  const el = document.getElementById('sidebar-cats');
+  el.innerHTML = categories.map(cat => {
+    const count = notes.filter(n => n.categoryId === cat.id).length;
+    return `<div class="cat-item" onclick="filterByCategory('${cat.id}', this)" style="">
+      <span class="cat-dot" style="background:${cat.color}"></span>
+      ${cat.name}
+      <span class="cat-count">${count}</span>
+    </div>`;
+  }).join('');
+  document.getElementById('count-all').textContent = notes.length;
+}
+
+function filterByCategory(catId, el) {
+  currentFilter.categoryId = catId;
+  currentFilter.status = 'all';
+  const cat = categories.find(c => c.id === catId);
+  document.getElementById('notes-title').textContent = cat ? cat.name : 'All Notes';
+  setActiveNav(el);
+  showPage('notes');
+  // reset status chips
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.filter-chip')[0].classList.add('active');
+}
+
+// ── Notes ──
+function getFilteredNotes() {
+  return notes.filter(n => {
+    if (currentFilter.categoryId && n.categoryId !== currentFilter.categoryId) return false;
+    if (currentFilter.status !== 'all' && n.status !== currentFilter.status) return false;
+    if (currentFilter.search) {
+      const q = currentFilter.search.toLowerCase();
+      if (!n.title.toLowerCase().includes(q) && !n.content.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderNotes() {
+  const grid = document.getElementById('notes-grid');
+  const filtered = getFilteredNotes();
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">🗒️</div>
+      <h3>No notes found</h3>
+      <p>Create a new note or change your filters.</p>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = filtered.map((n, i) => {
+    const cat = categories.find(c => c.id === n.categoryId);
+    const date = new Date(n.createdAt).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+    return `<div class="note-card" style="animation-delay:${i*0.05}s" onclick="openDetail('${n.id}')">
+      <div class="note-card-top">
+        <div class="note-title">${n.title}</div>
+        <div class="card-actions" onclick="event.stopPropagation()">
+          <button class="btn-icon" title="Edit" onclick="openNoteModal('${n.id}')">✏️</button>
+          <button class="btn-icon" title="Delete" onclick="deleteNote('${n.id}')">🗑️</button>
+        </div>
+      </div>
+      <div class="note-content">${n.content}</div>
+      <div class="note-footer">
+        <div class="note-cat">
+          <span class="cat-dot" style="background:${cat ? cat.color : '#ccc'}"></span>
+          ${cat ? cat.name : 'Unknown'}
+        </div>
+        <span class="status-badge status-${n.status}">${n.status}</span>
+      </div>
+      <div class="note-date">${date}</div>
+    </div>`;
+  }).join('');
+}
+
+function filterStatus(val, el) {
+  currentFilter.status = val;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderNotes();
+}
+
+function searchNotes(val) {
+  currentFilter.search = val;
+  renderNotes();
+}
+
+// ── Note detail ──
+function openDetail(id) {
+  const n = notes.find(n => n.id === id);
+  if (!n) return;
+  const cat = categories.find(c => c.id === n.categoryId);
+  const date = new Date(n.createdAt).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' });
+  document.getElementById('note-detail-content').innerHTML = `
+    <div class="detail-header">
+      <div class="detail-title">${n.title}</div>
+    </div>
+    <div class="detail-meta">
+      <span class="status-badge status-${n.status}">${n.status}</span>
+      <span class="note-cat"><span class="cat-dot" style="background:${cat ? cat.color : '#ccc'}"></span> ${cat ? cat.name : 'Unknown'}</span>
+      <span class="note-date">${date}</span>
+    </div>
+    <div class="detail-content">${n.content}</div>
+    <div class="detail-actions">
+      <button class="btn btn-primary btn-sm" onclick="openNoteModal('${n.id}'); showPage('notes')">Edit Note</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteNote('${n.id}'); showPage('notes')">Delete</button>
+      <button class="btn btn-ghost btn-sm" onclick="toggleStatus('${n.id}')">
+        ${n.status === 'active' ? 'Archive' : 'Restore'}
+      </button>
+    </div>
+  `;
+  showPage('detail');
+}
+
+function toggleStatus(id) {
+  const n = notes.find(n => n.id === id);
+  if (!n) return;
+  n.status = n.status === 'active' ? 'archived' : 'active';
+  openDetail(id);
+  showToast('Status updated');
+}
+
+// ── Note Modal ──
+function openNoteModal(id) {
+  editingNoteId = id || null;
+  const modal = document.getElementById('note-modal');
+  const sel = document.getElementById('note-cat-input');
+  sel.innerHTML = categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+  if (id) {
+    const n = notes.find(n => n.id === id);
+    document.getElementById('note-modal-title').textContent = 'Edit Note';
+    document.getElementById('note-title-input').value = n.title;
+    document.getElementById('note-content-input').value = n.content;
+    document.getElementById('note-cat-input').value = n.categoryId;
+    document.getElementById('note-status-input').value = n.status;
+  } else {
+    document.getElementById('note-modal-title').textContent = 'New Note';
+    document.getElementById('note-title-input').value = '';
+    document.getElementById('note-content-input').value = '';
+    document.getElementById('note-status-input').value = 'active';
+  }
+  modal.style.display = 'flex';
+}
+
+function closeNoteModal() {
+  document.getElementById('note-modal').style.display = 'none';
+}
+function closeNoteModalOutside(e) {
+  if (e.target === document.getElementById('note-modal')) closeNoteModal();
+}
+
+function saveNote() {
+  const title = document.getElementById('note-title-input').value.trim();
+  const content = document.getElementById('note-content-input').value.trim();
+  const categoryId = document.getElementById('note-cat-input').value;
+  const status = document.getElementById('note-status-input').value;
+  if (!title || !content || !categoryId) { showToast('Please fill all required fields'); return; }
+
+  if (editingNoteId) {
+    const n = notes.find(n => n.id === editingNoteId);
+    Object.assign(n, { title, content, categoryId, status });
+    showToast('Note updated');
+  } else {
+    notes.unshift({ id: generateId(), title, content, status, categoryId, createdAt: new Date().toISOString() });
+    showToast('Note created');
+  }
+  closeNoteModal();
+  renderSidebar();
+  renderNotes();
+}
+
+function deleteNote(id) {
+  if (!confirm('Delete this note?')) return;
+  notes = notes.filter(n => n.id !== id);
+  renderSidebar();
+  renderNotes();
+  showToast('Note deleted');
+}
+
+// ── Categories ──
+function renderCategories() {
+  const grid = document.getElementById('cat-grid');
+  grid.innerHTML = categories.map((cat, i) => {
+    const count = notes.filter(n => n.categoryId === cat.id).length;
+    return `<div class="cat-card" style="animation-delay:${i*0.05}s">
+      <div class="cat-card-top">
+        <div class="cat-big-dot" style="background:${cat.color}22">
+          <span style="font-size:20px">🏷️</span>
+        </div>
+        <div>
+          <div class="cat-card-name">${cat.name}</div>
+          <div class="cat-card-count">${count} note${count !== 1 ? 's' : ''}</div>
+        </div>
+      </div>
+      <div class="cat-card-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openCatModal('${cat.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCategory('${cat.id}')">Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openCatModal(id) {
+  editingCatId = id || null;
+  renderColorSwatches();
+  if (id) {
+    const cat = categories.find(c => c.id === id);
+    document.getElementById('cat-modal-title').textContent = 'Edit Category';
+    document.getElementById('cat-name-input').value = cat.name;
+    selectedColor = cat.color;
+  } else {
+    document.getElementById('cat-modal-title').textContent = 'New Category';
+    document.getElementById('cat-name-input').value = '';
+    selectedColor = COLORS[0];
+  }
+  renderColorSwatches();
+  document.getElementById('cat-modal').style.display = 'flex';
+}
+
+function closeCatModal() {
+  document.getElementById('cat-modal').style.display = 'none';
+}
+function closeCatModalOutside(e) {
+  if (e.target === document.getElementById('cat-modal')) closeCatModal();
+}
+
+function renderColorSwatches() {
+  document.getElementById('color-row').innerHTML = COLORS.map(c =>
+    `<div class="color-swatch ${c === selectedColor ? 'selected' : ''}"
+      style="background:${c}" onclick="selectColor('${c}')"></div>`
+  ).join('');
+}
+
+function selectColor(c) {
+  selectedColor = c;
+  renderColorSwatches();
+}
+
+function saveCategory() {
+  const name = document.getElementById('cat-name-input').value.trim();
+  if (!name) { showToast('Please enter a category name'); return; }
+
+  if (editingCatId) {
+    const cat = categories.find(c => c.id === editingCatId);
+    cat.name = name; cat.color = selectedColor;
+    showToast('Category updated');
+  } else {
+    categories.push({ id: generateId(), name, color: selectedColor });
+    showToast('Category created');
+  }
+  closeCatModal();
+  renderSidebar();
+  renderCategories();
+}
+
+function deleteCategory(id) {
+  const hasNotes = notes.some(n => n.categoryId === id);
+  if (hasNotes) { showToast('Cannot delete — category has notes'); return; }
+  if (!confirm('Delete this category?')) return;
+  categories = categories.filter(c => c.id !== id);
+  renderSidebar();
+  renderCategories();
+  showToast('Category deleted');
+}
+
+// ── Toast ──
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+// ── Init ──
+renderSidebar();
+renderNotes();
+</script>
+</body>
+</html>

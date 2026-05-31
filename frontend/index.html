@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Note Management App</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f5f5f5; --surface: #fff; --border: #e0e0e0;
+      --text: #1a1a1a; --text2: #666; --accent: #2563eb;
+      --accent2: #1d4ed8; --danger: #dc2626; --radius: 10px;
+    }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .app { display: flex; min-height: 100vh; }
+
+    /* Sidebar */
+    .sidebar { width: 230px; background: var(--surface); border-right: 1px solid var(--border); padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; position: fixed; top: 0; left: 0; bottom: 0; overflow-y: auto; }
+    .logo { font-size: 18px; font-weight: 700; color: var(--accent); margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+    .nav-item { padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 8px; transition: background .15s; color: var(--text); }
+    .nav-item:hover, .nav-item.active { background: #eff6ff; color: var(--accent); font-weight: 500; }
+    .nav-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .nav-count { margin-left: auto; font-size: 11px; background: #e5e7eb; color: var(--text2); padding: 1px 7px; border-radius: 20px; }
+    .sidebar-label { font-size: 11px; color: var(--text2); letter-spacing: .8px; text-transform: uppercase; padding: 12px 8px 4px; font-weight: 600; }
+    .sidebar-bottom { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); }
+
+    /* Main */
+    .main { margin-left: 230px; flex: 1; padding: 28px 32px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+    .page-title { font-size: 24px; font-weight: 700; }
+
+    /* Buttons */
+    .btn { padding: 8px 16px; border-radius: 7px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; font-family: inherit; transition: all .15s; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent2); }
+    .btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: #f3f4f6; }
+    .btn-danger { background: transparent; color: var(--danger); border: 1px solid #fca5a5; }
+    .btn-danger:hover { background: #fef2f2; }
+    .btn-sm { padding: 5px 11px; font-size: 12px; }
+    .btn-icon { padding: 5px 7px; background: transparent; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-size: 12px; transition: background .15s; }
+    .btn-icon:hover { background: #f3f4f6; }
+
+    /* Filter */
+    .filter-bar { display: flex; gap: 7px; margin-bottom: 18px; align-items: center; flex-wrap: wrap; }
+    .chip { padding: 5px 13px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); font-size: 12px; cursor: pointer; font-family: inherit; color: var(--text2); transition: all .15s; }
+    .chip:hover, .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .search-box { margin-left: auto; padding: 7px 12px; border: 1px solid var(--border); border-radius: 7px; font-size: 13px; font-family: inherit; outline: none; width: 190px; background: var(--surface); }
+    .search-box:focus { border-color: var(--accent); }
+
+    /* Notes grid */
+    .notes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 13px; }
+    .note-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; cursor: pointer; transition: box-shadow .15s, transform .15s; display: flex; flex-direction: column; gap: 8px; }
+    .note-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); transform: translateY(-1px); }
+    .note-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .note-title { font-weight: 600; font-size: 14px; line-height: 1.4; }
+    .note-content { font-size: 13px; color: var(--text2); line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .note-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 9px; border-top: 1px solid var(--border); margin-top: auto; }
+    .note-cat { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+    .note-date { font-size: 11px; color: var(--text2); }
+    .card-actions { display: flex; gap: 3px; opacity: 0; transition: opacity .15s; }
+    .note-card:hover .card-actions { opacity: 1; }
+    .status-badge { padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+    .s-active { background: #dcfce7; color: #15803d; }
+    .s-archived { background: #f3f4f6; color: #6b7280; }
+
+    /* Cat grid */
+    .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 13px; }
+    .cat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+    .cat-color-strip { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+    .cat-name { font-weight: 600; font-size: 15px; }
+    .cat-count-text { font-size: 12px; color: var(--text2); }
+    .cat-actions { display: flex; gap: 7px; }
+
+    /* Modal */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.28); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+    .modal { background: var(--surface); border-radius: 14px; padding: 26px; width: 100%; max-width: 460px; box-shadow: 0 16px 48px rgba(0,0,0,.14); }
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 18px; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 500; color: var(--text2); margin-bottom: 5px; }
+    .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 8px 11px; border: 1px solid var(--border); border-radius: 7px; font-family: inherit; font-size: 13px; color: var(--text); background: var(--bg); outline: none; transition: border .15s; }
+    .form-group input:focus, .form-group textarea:focus, .form-group select:focus { border-color: var(--accent); }
+    .form-group textarea { resize: vertical; min-height: 85px; }
+    .modal-actions { display: flex; gap: 9px; justify-content: flex-end; margin-top: 18px; }
+    .color-row { display: flex; gap: 7px; flex-wrap: wrap; }
+    .swatch { width: 24px; height: 24px; border-radius: 5px; cursor: pointer; border: 2px solid transparent; transition: border .15s; }
+    .swatch.sel { border-color: var(--text); }
+
+    /* Empty */
+    .empty { grid-column: 1/-1; text-align: center; padding: 50px 20px; color: var(--text2); }
+    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+    .empty h3 { font-size: 16px; color: var(--text); margin-bottom: 6px; }
+
+    /* Detail */
+    .detail-wrap { max-width: 640px; }
+    .detail-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px; }
+    .detail-title { font-size: 24px; font-weight: 700; margin-bottom: 12px; }
+    .detail-meta { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; flex-wrap: wrap; }
+    .detail-body { font-size: 14px; line-height: 1.75; white-space: pre-wrap; }
+    .detail-actions { display: flex; gap: 9px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+    /* Toast */
+    .toast { position: fixed; bottom: 22px; right: 22px; background: #1a1a1a; color: #fff; padding: 10px 16px; border-radius: 7px; font-size: 13px; z-index: 200; animation: tIn .2s ease; }
+    @keyframes tIn { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    .page { display: none; }
+    .page.active { display: block; }
+  </style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ── Data ──
+const COLORS = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#be185d','#65a30d'];
+let categories = [
+  { id: 'cat1', name: 'School', color: '#2563eb' },
+  { id: 'cat2', name: 'Personal', color: '#16a34a' },
+  { id: 'cat3', name: 'Work', color: '#dc2626' },
+];
+let notes = [
+  { id: 'n1', title: 'Backend homework', content: 'Prepare schema, DAO and all API endpoints for the Note Management backend application.', status: 'active', categoryId: 'cat1', createdAt: '2026-05-20T10:00:00Z' },
+  { id: 'n2', title: 'Shopping list', content: 'Milk, bread, eggs, butter, coffee, apples.', status: 'active', categoryId: 'cat2', createdAt: '2026-05-21T14:30:00Z' },
+  { id: 'n3', title: 'Project meeting', content: 'Discuss Q3 roadmap, review sprint backlog, assign tasks.', status: 'active', categoryId: 'cat3', createdAt: '2026-05-22T09:00:00Z' },
+  { id: 'n4', title: 'Lecture summary', content: 'Cloud architecture — microservices vs monolith.', status: 'archived', categoryId: 'cat1', createdAt: '2026-05-18T16:00:00Z' },
+];
+
+let route = 'notes'; // 'notes' | 'categories' | 'detail'
+let filterCatId = null;
+let filterStatus = 'all';
+let searchQ = '';
+let detailId = null;
+let selColor = COLORS[0];
+
+function gid(id) { return document.getElementById(id); }
+function genId() { return Math.random().toString(36).slice(2,10); }
+
+function fmt(iso) {
+  return new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+}
+
+// ── Render app ──
+function render() {
+  gid('app').innerHTML = `
+    <div class="app">
+      <aside class="sidebar" id="sidebar"></aside>
+      <main class="main" id="main"></main>
+    </div>`;
+  renderSidebar();
+  renderMain();
+}
+
+// ── Sidebar ──
+function renderSidebar() {
+  const sb = gid('sidebar');
+  sb.innerHTML = `
+    <div class="logo">📋 NoteApp</div>
+    <div class="nav-item ${route==='notes'&&!filterCatId?'active':''}" onclick="goNotes(null)">
+      <span>🗒️</span> All Notes <span class="nav-count">${notes.length}</span>
+    </div>
+    <div class="sidebar-label">Categories</div>
+    <div id="sb-cats"></div>
+    <div class="sidebar-bottom">
+      <div class="nav-item ${route==='categories'?'active':''}" onclick="goCats()">
+        <span>🏷️</span> Manage Categories
+      </div>
+    </div>`;
+  const el = gid('sb-cats');
+  categories.forEach(cat => {
+    const cnt = notes.filter(n=>n.categoryId===cat.id).length;
+    const d = document.createElement('div');
+    d.className = 'nav-item' + (route==='notes'&&filterCatId===cat.id?' active':'');
+    d.innerHTML = `<span class="nav-dot" style="background:${cat.color}"></span>${cat.name}<span class="nav-count">${cnt}</span>`;
+    d.onclick = () => goNotes(cat.id);
+    el.appendChild(d);
+  });
+}
+
+// ── Main ──
+function renderMain() {
+  const m = gid('main');
+  if (route === 'notes') renderNotesPage(m);
+  else if (route === 'categories') renderCatsPage(m);
+  else if (route === 'detail') renderDetail(m);
+}
+
+// ── Notes page ──
+function renderNotesPage(m) {
+  const catName = filterCatId ? (categories.find(c=>c.id===filterCatId)?.name||'Notes') : 'All Notes';
+  const filtered = notes.filter(n => {
+    if (filterCatId && n.categoryId !== filterCatId) return false;
+    if (filterStatus !== 'all' && n.status !== filterStatus) return false;
+    if (searchQ) { const q=searchQ.toLowerCase(); if (!n.title.toLowerCase().includes(q)&&!n.content.toLowerCase().includes(q)) return false; }
+    return true;
+  });
+
+  m.innerHTML = `
+    <div class="topbar">
+      <div class="page-title">${catName}</div>
+      <button class="btn btn-primary" onclick="openNoteModal(null)">+ New Note</button>
+    </div>
+    <div class="filter-bar">
+      <button class="chip ${filterStatus==='all'?'active':''}" onclick="setStatus('all')">All</button>
+      <button class="chip ${filterStatus==='active'?'active':''}" onclick="setStatus('active')">Active</button>
+      <button class="chip ${filterStatus==='archived'?'active':''}" onclick="setStatus('archived')">Archived</button>
+      <input class="search-box" type="text" placeholder="Search notes..." value="${searchQ}" oninput="setSearch(this.value)" />
+    </div>
+    <div class="notes-grid" id="ngrid"></div>`;
+
+  const grid = gid('ngrid');
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty"><div class="empty-icon">🗒️</div><h3>No notes found</h3><p>Try different filters or create a new note.</p></div>`;
+    return;
+  }
+  filtered.forEach(n => {
+    const cat = categories.find(c=>c.id===n.categoryId);
+    const d = document.createElement('div');
+    d.className = 'note-card';
+    d.onclick = () => openDetail(n.id);
+    d.innerHTML = `
+      <div class="note-card-top">
+        <div class="note-title">${n.title}</div>
+        <div class="card-actions">
+          <button class="btn-icon" title="Edit" onclick="event.stopPropagation();openNoteModal('${n.id}')">✏️</button>
+          <button class="btn-icon" title="Delete" onclick="event.stopPropagation();deleteNote('${n.id}')">🗑️</button>
+        </div>
+      </div>
+      <div class="note-content">${n.content}</div>
+      <div class="note-footer">
+        <div class="note-cat">
+          <span class="nav-dot" style="background:${cat?cat.color:'#ccc'}"></span>
+          ${cat?cat.name:'Unknown'}
+        </div>
+        <span class="status-badge ${n.status==='active'?'s-active':'s-archived'}">${n.status}</span>
+      </div>
+      <div class="note-date">${fmt(n.createdAt)}</div>`;
+    grid.appendChild(d);
+  });
+}
+
+// ── Detail ──
+function openDetail(id) { detailId=id; route='detail'; render(); }
+
+function renderDetail(m) {
+  const n = notes.find(x=>x.id===detailId);
+  if (!n) { goNotes(null); return; }
+  const cat = categories.find(c=>c.id===n.categoryId);
+  m.innerHTML = `
+    <div class="detail-wrap">
+      <button class="btn btn-ghost btn-sm" onclick="goNotes(null)" style="margin-bottom:16px">← Back</button>
+      <div class="detail-box">
+        <div class="detail-title">${n.title}</div>
+        <div class="detail-meta">
+          <span class="status-badge ${n.status==='active'?'s-active':'s-archived'}">${n.status}</span>
+          <span class="note-cat"><span class="nav-dot" style="background:${cat?cat.color:'#ccc'}"></span>${cat?cat.name:'Unknown'}</span>
+          <span class="note-date">${fmt(n.createdAt)}</span>
+        </div>
+        <div class="detail-body">${n.content}</div>
+        <div class="detail-actions">
+          <button class="btn btn-primary btn-sm" onclick="openNoteModal('${n.id}')">Edit</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleStatus('${n.id}')">${n.status==='active'?'Archive':'Restore'}</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteNote('${n.id}')">Delete</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── Categories page ──
+function renderCatsPage(m) {
+  m.innerHTML = `
+    <div class="topbar">
+      <div class="page-title">Categories</div>
+      <button class="btn btn-primary" onclick="openCatModal(null)">+ New Category</button>
+    </div>
+    <div class="cat-grid" id="cgrid"></div>`;
+  const grid = gid('cgrid');
+  if (!categories.length) {
+    grid.innerHTML = `<div class="empty"><div class="empty-icon">🏷️</div><h3>No categories yet</h3><p>Create your first category.</p></div>`;
+    return;
+  }
+  categories.forEach(cat => {
+    const cnt = notes.filter(n=>n.categoryId===cat.id).length;
+    const d = document.createElement('div');
+    d.className = 'cat-card';
+    d.innerHTML = `
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="cat-color-strip" style="background:${cat.color}22">
+          <span style="color:${cat.color}">🏷️</span>
+        </div>
+        <div>
+          <div class="cat-name">${cat.name}</div>
+          <div class="cat-count-text">${cnt} note${cnt!==1?'s':''}</div>
+        </div>
+      </div>
+      <div class="cat-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openCatModal('${cat.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCat('${cat.id}')">Delete</button>
+      </div>`;
+    grid.appendChild(d);
+  });
+}
+
+// ── Navigation ──
+function goNotes(catId) { route='notes'; filterCatId=catId; filterStatus='all'; searchQ=''; render(); }
+function goCats() { route='categories'; render(); }
+function setStatus(s) { filterStatus=s; render(); }
+function setSearch(v) { searchQ=v; renderMain(); }
+
+// ── Note modal ──
+function openNoteModal(id) {
+  const n = id ? notes.find(x=>x.id===id) : null;
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  overlay.onclick = e => { if(e.target===overlay) overlay.remove(); };
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-title">${n?'Edit Note':'New Note'}</div>
+      <div class="form-group"><label>Title *</label><input id="nt" type="text" value="${n?n.title:''}" placeholder="Note title..." /></div>
+      <div class="form-group"><label>Content *</label><textarea id="nc" placeholder="Write your note...">${n?n.content:''}</textarea></div>
+      <div class="form-group"><label>Category *</label>
+        <select id="ncat">${categories.map(c=>`<option value="${c.id}"${n&&n.categoryId===c.id?' selected':''}>${c.name}</option>`).join('')}</select>
+      </div>
+      <div class="form-group"><label>Status</label>
+        <select id="nst">
+          <option value="active"${!n||n.status==='active'?' selected':''}>Active</option>
+          <option value="archived"${n&&n.status==='archived'?' selected':''}>Archived</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="this.closest('.overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" id="nsave">Save Note</button>
+      </div>
+    </div>`;
+  overlay.querySelector('#nsave').onclick = () => {
+    const title=overlay.querySelector('#nt').value.trim();
+    const content=overlay.querySelector('#nc').value.trim();
+    const categoryId=overlay.querySelector('#ncat').value;
+    const status=overlay.querySelector('#nst').value;
+    if(!title||!content||!categoryId){toast('Please fill all required fields');return;}
+    if(n){Object.assign(n,{title,content,categoryId,status});}
+    else{notes.unshift({id:genId(),title,content,status,categoryId,createdAt:new Date().toISOString()});}
+    overlay.remove(); render(); toast(n?'Note updated':'Note created');
+  };
+  document.body.appendChild(overlay);
+}
+
+function deleteNote(id) {
+  if(!confirm('Delete this note?'))return;
+  notes=notes.filter(n=>n.id!==id);
+  if(route==='detail')route='notes';
+  render(); toast('Note deleted');
+}
+
+function toggleStatus(id) {
+  const n=notes.find(x=>x.id===id);
+  if(n){n.status=n.status==='active'?'archived':'active';}
+  render(); toast('Status updated');
+}
+
+// ── Category modal ──
+function openCatModal(id) {
+  const cat = id ? categories.find(c=>c.id===id) : null;
+  selColor = cat ? cat.color : COLORS[0];
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  overlay.onclick = e => { if(e.target===overlay) overlay.remove(); };
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-title">${cat?'Edit Category':'New Category'}</div>
+      <div class="form-group"><label>Name *</label><input id="cn" type="text" value="${cat?cat.name:''}" placeholder="Category name..." /></div>
+      <div class="form-group"><label>Color</label><div class="color-row" id="ccolors"></div></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="this.closest('.overlay').remove()">Cancel</button>
+        <button class="btn btn-primary" id="csave">Save Category</button>
+      </div>
+    </div>`;
+  function renderSwatches() {
+    overlay.querySelector('#ccolors').innerHTML = COLORS.map(c=>
+      `<div class="swatch${c===selColor?' sel':''}" style="background:${c}" onclick="selColor='${c}';renderSwatchesIn(this.closest('.overlay'))"></div>`
+    ).join('');
+  }
+  renderSwatches();
+  overlay.querySelector('#csave').onclick = () => {
+    const name=overlay.querySelector('#cn').value.trim();
+    if(!name){toast('Please enter a name');return;}
+    if(cat){Object.assign(cat,{name,color:selColor});}
+    else{categories.push({id:genId(),name,color:selColor});}
+    overlay.remove(); render(); toast(cat?'Category updated':'Category created');
+  };
+  document.body.appendChild(overlay);
+}
+
+function renderSwatchesIn(overlay) {
+  overlay.querySelector('#ccolors').innerHTML = COLORS.map(c=>
+    `<div class="swatch${c===selColor?' sel':''}" style="background:${c}" onclick="selColor='${c}';renderSwatchesIn(this.closest('.overlay'))"></div>`
+  ).join('');
+}
+
+function deleteCat(id) {
+  if(notes.some(n=>n.categoryId===id)){toast('Cannot delete — category has notes');return;}
+  if(!confirm('Delete this category?'))return;
+  categories=categories.filter(c=>c.id!==id);
+  render(); toast('Category deleted');
+}
+
+// ── Toast ──
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=document.createElement('div');
+  t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),2500);
+}
+
+// ── Init ──
+render();
+</script>
+</body>
+</html>
